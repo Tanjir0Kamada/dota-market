@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dota Market - Оплата</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#050505', darkRed: '#3a0000', mainRed: '#990000',
+                        brightRed: '#d40000', orange: '#ff9900', gold: '#ffcc00',
+                        panelRed: '#990000', inputRed: '#bd0000'
+                    },
+                    fontFamily: { serif: ['Georgia', 'serif'], sans: ['Arial', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        input::placeholder { color: #ff9999; opacity: 0.7; }
+    </style>
+</head>
+<body class="bg-darkBg text-white font-sans min-h-screen flex flex-col">
+
+    <header class="w-full pt-4 px-6 pb-6">
+        <div class="max-w-[1400px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <a href="../index.html" class="flex items-center gap-3 shrink-0">
+                <h1 class="font-serif text-3xl md:text-4xl font-bold tracking-wide">Dota<br>Market</h1>
+                <img id="logo-img" alt="Logo" class="w-10 h-10 object-contain">
+            </a>
+            <div class="flex flex-wrap items-center flex-grow justify-end gap-2 bg-darkRed rounded-full p-1 border border-red-900/50">
+                <a href="../index.html" class="px-4 py-1.5 text-sm hover:text-orange transition">Каталог</a>
+                <input type="text" placeholder="Поищи в кармашке..." class="bg-[#e6e6e6] text-black rounded-full px-4 py-1.5 text-sm flex-grow w-32 md:w-auto md:max-w-xl outline-none">
+                <a href="#" class="px-4 py-1.5 text-sm hover:text-orange transition">Корзина</a>
+                <a id="auth-link" href="auth.html" class="bg-mainRed hover:bg-brightRed text-white font-bold px-6 py-1.5 rounded-full transition">OP</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow w-full px-6 pb-12">
+        <div class="max-w-4xl mx-auto grid md:grid-cols-2 gap-8 items-center pt-8">
+            <div class="bg-panelRed rounded-2xl p-8 border border-red-900/50 flex flex-col">
+                <h2 class="font-serif text-2xl text-center text-gold font-bold mb-6">Оплата</h2>
+                <hr class="border-red-800 mb-6">
+                <div class="flex flex-col gap-4">
+                    <input id="card-number" type="text" placeholder="Номер карты" class="bg-inputRed rounded-full px-4 py-2.5 outline-none focus:ring-2 ring-orange">
+                    <input id="card-cvv" type="text" placeholder="3 цифры с обратной стороны" class="bg-inputRed rounded-full px-4 py-2.5 outline-none focus:ring-2 ring-orange">
+                    
+                    <button id="pay-btn" class="bg-inputRed hover:bg-[#a30000] rounded-full py-2.5 text-white font-bold text-sm mt-2 transition">Оплатить</button>
+                    <p id="pay-error" class="text-red-300 text-sm text-center hidden"></p>
+                    <p id="pay-success" class="text-green-300 text-sm text-center hidden"></p>
+                </div>
+            </div>
+
+            <div class="flex flex-col">
+                <div class="bg-white text-black font-black text-2xl p-2 uppercase text-center leading-tight mb-2 rounded-t-xl">
+                    Пришло время<br>платить по счетам
+                </div>
+                <div class="w-full h-80 rounded-b-xl overflow-hidden border-4 border-white">
+                    <img id="pay-banner" alt="Счетчик" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabase-config.js"></script>
+    <script>
+        document.getElementById('logo-img').src   = staticUrl('logo.png');
+        document.getElementById('pay-banner').src = staticUrl('pay-banner.png');
+        const params = new URLSearchParams(window.location.search);
+        const listingId = params.get('id');
+
+        supabaseClient.auth.getUser().then(({ data: { user } }) => {
+            const link = document.getElementById('auth-link');
+            if (user) { link.href = 'profile.html'; link.textContent = 'ПРОФИЛЬ'; }
+        });
+
+        document.getElementById('pay-btn').addEventListener('click', async () => {
+            const errEl = document.getElementById('pay-error');
+            const okEl = document.getElementById('pay-success');
+            errEl.classList.add('hidden');
+            okEl.classList.add('hidden');
+
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user) { window.location.href = 'auth.html'; return; }
+
+            if (!listingId) {
+                errEl.textContent = 'Товар не выбран. Вернись в каталог.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const card = document.getElementById('card-number').value.trim();
+            const cvv = document.getElementById('card-cvv').value.trim();
+            if (card.length < 12 || cvv.length !== 3) {
+                errEl.textContent = 'Проверь данные карты.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const { data: listing, error: listErr } = await supabaseClient
+                .from('listings')
+                .select('price')
+                .eq('id', listingId)
+                .single();
+
+            if (listErr || !listing) {
+                errEl.textContent = 'Товар не найден.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const { error } = await supabaseClient.from('purchases').insert({
+                buyer_id: user.id,
+                listing_id: Number(listingId),
+                price_paid: listing.price
+            });
+
+            if (error) {
+                errEl.textContent = error.message;
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            okEl.textContent = 'Оплата прошла! Перенаправляем в профиль...';
+            okEl.classList.remove('hidden');
+            setTimeout(() => window.location.href = 'profile.html', 1500);
+        });
+    </script>
+</body>
+</html>

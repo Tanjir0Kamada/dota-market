@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dota Market - Профиль</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#050505', darkRed: '#3a0000', mainRed: '#990000',
+                        brightRed: '#d40000', orange: '#ff9900', gold: '#ffcc00',
+                        panelRed: '#990000', inputRed: '#bd0000'
+                    },
+                    fontFamily: { serif: ['Georgia', 'serif'], sans: ['Arial', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-darkBg text-white font-sans min-h-screen flex flex-col">
+
+    <header class="w-full pt-4 px-6 pb-6">
+        <div class="max-w-[1400px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <a href="../index.html" class="flex items-center gap-3 shrink-0">
+                <h1 class="font-serif text-3xl md:text-4xl font-bold tracking-wide">Dota<br>Market</h1>
+                <img id="logo-img" alt="Logo" class="w-10 h-10 object-contain">
+            </a>
+            <div class="flex flex-wrap items-center flex-grow justify-end gap-2 bg-darkRed rounded-full p-1 border border-red-900/50">
+                <a href="../index.html" class="px-4 py-1.5 text-sm hover:text-orange transition">Каталог</a>
+                <input type="text" placeholder="Поищи в кармашке..." class="bg-[#e6e6e6] text-black rounded-full px-4 py-1.5 text-sm flex-grow w-32 md:w-auto md:max-w-xl outline-none">
+                <a href="#" class="px-4 py-1.5 text-sm hover:text-orange transition">Корзина</a>
+                <a id="logout-btn" href="../index.html" class="bg-orange hover:bg-yellow-500 text-black font-bold px-6 py-1.5 rounded-full transition">ВЫЙТИ</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow w-full px-6 pb-12">
+        <div class="max-w-5xl mx-auto flex flex-col md:flex-row gap-6">
+            
+            <div class="w-full md:w-1/3 flex flex-col gap-4">
+                <div class="bg-mainRed rounded-2xl p-6 flex flex-col items-center border border-red-700">
+                    <h2 class="font-serif text-xl font-bold text-gold text-center mb-1">Баланс<br><span id="balance" class="text-2xl">—</span></h2>
+                    <button id="topup-btn" class="bg-[#e6b800] text-black font-bold text-sm px-6 py-1 rounded mt-3 hover:bg-yellow-500 transition">Пополнить</button>
+                </div>
+            </div>
+
+            <div class="w-full md:w-2/3 flex flex-col gap-6">
+                <div class="bg-darkRed rounded-2xl p-6 border border-red-900/50 flex justify-between relative">
+                    <div id="profile-info" class="flex flex-col gap-4 text-gray-300 w-1/2">
+                        <div><span class="font-bold text-white block">Имя</span> Загрузка...</div>
+                    </div>
+                    <div class="flex flex-col items-center gap-1">
+                        <span class="font-bold text-white">Аватарка</span>
+                        <img id="avatar" src="image.png" alt="Аватар" class="w-24 h-24 rounded-lg object-cover border-2 border-gray-600">
+                    </div>
+                </div>
+
+                <div class="bg-mainRed rounded-2xl p-6 border border-red-700 relative">
+                    <h2 class="font-serif text-xl text-gray-300 font-bold mb-4">История покупок</h2>
+                    <div id="purchases-container" class="flex gap-4 items-center relative z-10 flex-wrap"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabase-config.js"></script>
+    <script>
+        let currentUser = null;
+
+        async function loadProfile() {
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user) { window.location.href = 'auth.html'; return; }
+            currentUser = user;
+
+            const { data: profile } = await supabaseClient
+                .from('profiles')
+                .select('*')
+                .eq('id', user.id)
+                .single();
+
+            if (profile) {
+                document.getElementById('balance').textContent = (profile.balance || 0).toLocaleString('ru-RU') + '₽';
+
+                const info = document.getElementById('profile-info');
+                info.innerHTML = `
+                    <div><span class="font-bold text-white block">Email</span> ${user.email}</div>
+                    <div><span class="font-bold text-white block">Имя</span> ${profile.username || 'Не указано'}</div>
+                    <div><span class="font-bold text-white block">Категория</span> Покупатель</div>
+                `;
+
+                const avatarEl = document.getElementById('avatar');
+                avatarEl.src = profile.avatar_url ? avatarUrl(profile.avatar_url) : FALLBACK_AVATAR;
+            }
+
+            const { data: purchases } = await supabaseClient
+                .from('purchases')
+                .select('*, listings(title, price, image_url)')
+                .eq('buyer_id', user.id)
+                .order('purchased_at', { ascending: false });
+
+            const container = document.getElementById('purchases-container');
+            if (purchases && purchases.length) {
+                container.innerHTML = purchases.map(p => {
+                    const img = p.listings?.image_url ? itemUrl(p.listings.image_url) : FALLBACK_ITEM_IMAGE;
+                    return `
+                        <div class="bg-darkRed rounded overflow-hidden w-24 border border-black/50">
+                            <img src="${img}" class="w-full h-16 object-cover">
+                            <div class="p-1 text-[10px]">
+                                <div class="font-bold text-white truncate">${p.listings?.title || 'Удалён'}</div>
+                                <div class="text-gray-300">${(p.price_paid || 0).toLocaleString('ru-RU')}₽</div>
+                            </div>
+                        </div>`;
+                }).join('');
+            } else {
+                container.innerHTML = '<span class="text-gray-400 text-sm">Покупок пока нет.</span>';
+            }
+        }
+
+        document.getElementById('logout-btn').addEventListener('click', async (e) => {
+            e.preventDefault();
+            await supabaseClient.auth.signOut();
+            window.location.href = 'index.html';
+        });
+
+        document.getElementById('topup-btn').addEventListener('click', () => {
+            alert('Пополнение пока не реализовано. Обнови баланс в БД вручную.');
+        });
+        document.getElementById('logo-img').src = staticUrl('logo.png');
+        loadProfile();
+    </script>
+</body>
+</html>

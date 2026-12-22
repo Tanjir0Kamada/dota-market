@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dota Market - Каталог</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#050505', darkRed: '#3a0000', mainRed: '#990000',
+                        brightRed: '#d40000', orange: '#ff9900', gold: '#ffcc00',
+                        panelRed: '#990000', inputRed: '#bd0000'
+                    },
+                    fontFamily: { serif: ['Georgia', 'serif'], sans: ['Arial', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-darkBg text-white font-sans min-h-screen flex flex-col">
+
+    <header class="w-full pt-4 px-6 pb-6">
+        <div class="max-w-[1400px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <a href="index.html" class="flex items-center gap-3 shrink-0">
+                <h1 class="font-serif text-3xl md:text-4xl font-bold tracking-wide">Dota<br>Market</h1>
+                <img id="logo-img" alt="Logo" class="w-10 h-10 object-contain">
+            </a>
+            <div class="flex flex-wrap items-center flex-grow justify-end gap-2 bg-darkRed rounded-full p-1 border border-red-900/50">
+                <a href="index.html" class="px-4 py-1.5 text-sm hover:text-orange transition">Каталог</a>
+                <input id="search-input" type="text" placeholder="Поищи в кармашке..." class="bg-[#e6e6e6] text-black rounded-full px-4 py-1.5 text-sm flex-grow w-32 md:w-auto md:max-w-xl outline-none">
+                <a href="#" class="px-4 py-1.5 text-sm hover:text-orange transition">Корзина</a>
+                <a id="header-balance" class="bg-mainRed hover:bg-brightRed text-white font-bold px-6 py-1.5 rounded-full transition">OP</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow w-full px-6 pb-12">
+        <div class="max-w-[1400px] mx-auto flex flex-col md:flex-row gap-6 items-stretch">
+            
+            <aside class="w-full md:w-64 flex flex-col gap-4 shrink-0">
+                <img id="minimap-img" alt="Мини-карта" class="w-full h-24 object-cover rounded-xl border border-red-900/50">
+                <a href="pages/profile.html" class="block text-center w-full bg-mainRed hover:bg-brightRed text-white font-bold py-2 rounded-full text-sm border border-red-700 transition">Личный кабинет</a>
+                
+                <div class="bg-darkRed rounded-xl p-4 border border-red-900/50 flex flex-col gap-4 flex-grow">
+                    <div>
+                        <h3 class="text-sm font-bold mb-2 text-gray-300">Цена</h3>
+                        <div class="flex gap-2">
+                            <input id="price-min" type="text" placeholder="От" class="w-full bg-inputRed text-white rounded-full px-3 py-1.5 text-sm outline-none">
+                            <input id="price-max" type="text" placeholder="До" class="w-full bg-inputRed text-white rounded-full px-3 py-1.5 text-sm outline-none">
+                        </div>
+                    </div>
+                    <hr class="border-red-800">
+                    <div>
+                        <h3 class="text-sm font-bold mb-2 text-gray-300">Категория</h3>
+                        <div class="flex flex-col gap-2 text-sm text-gray-400">
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" value="heroes" class="category-filter accent-orange"> Герои</label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" value="items" class="category-filter accent-orange"> Предметы</label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" value="creatures" class="category-filter accent-orange"> Существа</label>
+                            <label class="flex items-center gap-2 cursor-pointer hover:text-white"><input type="checkbox" value="other" class="category-filter accent-orange"> Итд итп</label>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <div class="flex-grow">
+                <div class="w-full h-48 md:h-64 bg-[#0088cc] rounded-2xl overflow-hidden mb-6">
+                    <img id="banner-img" alt="Баннер" class="w-full h-full object-cover">
+                </div>
+
+                <div id="listings-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"></div>
+                <p id="empty-message" class="hidden text-gray-400 text-center mt-8">Ничего не найдено.</p>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase-config.js"></script>
+    <script>
+        const grid = document.getElementById('listings-grid');
+        const emptyMsg = document.getElementById('empty-message');
+
+        async function renderListings() {
+            const search = document.getElementById('search-input').value.trim();
+            const minPrice = parseFloat(document.getElementById('price-min').value) || 0;
+            const maxPrice = parseFloat(document.getElementById('price-max').value) || Infinity;
+            const categories = [...document.querySelectorAll('.category-filter:checked')].map(c => c.value);
+
+            let query = supabaseClient
+                .from('listings')
+                .select('*')
+                .eq('is_active', true)
+                .order('created_at', { ascending: false });
+
+            if (search) query = query.ilike('title', `%${search}%`);
+            if (categories.length) query = query.in('category', categories);
+
+            const { data, error } = await query;
+            if (error) { console.error(error); return; }
+
+            const filtered = data.filter(item => item.price >= minPrice && item.price <= maxPrice);
+
+            if (!filtered.length) {
+                grid.innerHTML = '';
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+            emptyMsg.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(item => {
+                const imgUrl = item.image_url ? itemUrl(item.image_url) : FALLBACK_ITEM_IMAGE;
+                return `
+                <a href="pages/item.html?id=${item.id}" class="bg-[#d4c5a9] rounded-lg overflow-hidden flex flex-col hover:ring-2 ring-orange transition">
+                    <img src="${imgUrl}" alt="${item.title}" class="w-full aspect-square object-cover">
+                    <div class="bg-darkRed p-2 flex flex-col gap-1">
+                        <span class="text-white font-bold text-xs truncate">${item.title}</span>
+                        <span class="text-[#e6e6e6] text-xs font-bold">${item.price.toLocaleString('ru-RU')}₽</span>
+                        <button class="bg-gradient-to-b from-orange to-[#e68a00] text-black font-bold text-xs py-1 rounded mt-1 hover:from-yellow-400 hover:to-orange transition">В корзину</button>
+                    </div>
+                </a>`;
+            }).join('');
+        }
+
+        document.getElementById('search-input').addEventListener('input', debounce(renderListings, 300));
+        document.getElementById('price-min').addEventListener('input', debounce(renderListings, 300));
+        document.getElementById('price-max').addEventListener('input', debounce(renderListings, 300));
+        document.querySelectorAll('.category-filter').forEach(cb => cb.addEventListener('change', renderListings));
+
+        function debounce(fn, ms) {
+            let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+        }
+
+
+        async function loadHeaderBalance() {
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            const balanceEl = document.getElementById('header-balance');
+            if (!balanceEl) return;
+
+            if (!user) {
+                balanceEl.textContent = '0₽';
+                return;
+            }
+
+            const { data: profile, error } = await supabaseClient
+                .from('profiles')
+                .select('balance')
+                .eq('id', user.id)
+                .single();
+
+            if (error || !profile) {
+                balanceEl.textContent = '0₽';
+                return;
+            }
+
+            balanceEl.textContent = (profile.balance || 0).toLocaleString('ru-RU') + '₽';
+        }
+
+        loadHeaderBalance();
+
+
+        supabaseClient.auth.getUser().then(({ data: { user } }) => {
+            const link = document.getElementById('auth-link');
+            if (user) { link.href = 'pages/profile.html'; link.textContent = 'ПРОФИЛЬ'; }
+        });
+
+        document.getElementById('logo-img').src     = staticUrl('logo.png');
+        document.getElementById('minimap-img').src  = staticUrl('mediv.png');
+        document.getElementById('banner-img').src   = staticUrl('rubic.png');
+        renderListings();
+    </script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dota Market - Товар</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#050505', darkRed: '#3a0000', mainRed: '#990000',
+                        brightRed: '#d40000', orange: '#ff9900', gold: '#ffcc00',
+                        panelRed: '#990000', inputRed: '#bd0000'
+                    },
+                    fontFamily: { serif: ['Georgia', 'serif'], sans: ['Arial', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-darkBg text-white font-sans min-h-screen flex flex-col">
+
+    <header class="w-full pt-4 px-6 pb-6">
+        <div class="max-w-[1400px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <a href="../index.html" class="flex items-center gap-3 shrink-0">
+                <h1 class="font-serif text-3xl md:text-4xl font-bold tracking-wide">Dota<br>Market</h1>
+                <img id="logo-img" alt="Logo" class="w-10 h-10 object-contain">
+            </a>
+            <div class="flex flex-wrap items-center flex-grow justify-end gap-2 bg-darkRed rounded-full p-1 border border-red-900/50">
+                <a href="../index.html" class="px-4 py-1.5 text-sm hover:text-orange transition">Каталог</a>
+                <input type="text" placeholder="Поищи в кармашке..." class="bg-[#e6e6e6] text-black rounded-full px-4 py-1.5 text-sm flex-grow w-32 md:w-auto md:max-w-xl outline-none">
+                <a href="#" class="px-4 py-1.5 text-sm hover:text-orange transition">Корзина</a>
+                <a id="auth-link" href="auth.html" class="bg-mainRed hover:bg-brightRed text-white font-bold px-6 py-1.5 rounded-full transition">OP</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow w-full px-6 pb-12">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex flex-col md:flex-row gap-8">
+                <div class="w-full md:w-1/2 shrink-0">
+                    <img id="item-image" src="aganim.png" alt="Товар" class="w-full rounded-lg object-cover border border-gray-700">
+                </div>
+                <div class="w-full md:w-1/2 flex flex-col justify-center">
+                    <h2 id="item-title" class="font-serif text-3xl font-bold text-white mb-2">Загрузка...</h2>
+                    <p id="item-stock" class="text-xl text-gray-300 font-bold mb-4"></p>
+                    <p id="item-price" class="text-3xl font-serif text-gold font-bold mb-6">—</p>
+                    
+                    <a id="buy-link" href="pay.html" class="block text-center bg-mainRed hover:bg-brightRed text-white font-bold py-3 px-8 rounded-full text-lg mb-8 w-full max-w-xs transition">
+                    </a>
+
+                    <div class="bg-darkRed rounded-xl p-4 border border-red-900/50">
+                        <div class="flex justify-between py-1 border-b border-red-900/30">
+                            <span class="text-gray-400">Категория:</span>
+                            <span id="item-category" class="text-gold font-bold">—</span>
+                        </div>
+                        <div class="flex justify-between py-1">
+                            <span class="text-gray-400">Продавец:</span>
+                            <span id="item-seller" class="text-gold font-bold text-sm">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-12 border-b-2 border-white flex gap-6 md:gap-12 text-lg font-bold text-gray-400">
+                <button class="text-white pb-2 border-b-4 border-white -mb-[2px]">Описание</button>
+                <button class="hover:text-white pb-2 transition">Отзывы</button>
+                <button class="hover:text-white pb-2 transition">Доставка</button>
+                <button class="hover:text-white pb-2 transition">Ещё что-то</button>
+            </div>
+            <p id="item-description" class="mt-6 text-gray-300"></p>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../js/supabase-config.js"></script>
+    <script>
+        const CATEGORY_LABELS = {
+            heroes: 'Герои',
+            items: 'Предметы',
+            creatures: 'Существа',
+            other: 'Другое'
+        };
+
+        const params = new URLSearchParams(window.location.search);
+        const itemId = params.get('id');
+
+        async function loadItem() {
+            if (!itemId) {
+                document.getElementById('item-title').textContent = 'Товар не выбран';
+                return;
+            }
+
+            const { data: item, error } = await supabaseClient
+                .from('listings')
+                .select('*, profiles:profiles!listings_seller_id_fkey(username)')
+                .eq('id', itemId)
+                .single();
+
+            if (error || !item) {
+                document.getElementById('item-title').textContent = 'Товар не найден';
+                return;
+            }
+
+            document.getElementById('item-title').textContent = item.title;
+            document.getElementById('item-price').textContent = item.price.toLocaleString('ru-RU') + '₽';
+            document.getElementById('item-stock').textContent = item.is_active ? 'Есть в наличии' : 'Нет в наличии';
+            document.getElementById('item-category').textContent = CATEGORY_LABELS[item.category] || item.category || '—';
+            document.getElementById('item-seller').textContent = item.profiles?.username || 'Неизвестный';
+            document.getElementById('item-description').textContent = item.description || 'Описание отсутствует.';
+
+            const img = document.getElementById('item-image');
+            img.src = item.image_url ? itemUrl(item.image_url) : FALLBACK_ITEM_IMAGE;
+            img.alt = item.title;
+
+            document.getElementById('buy-link').href = `pay.html?id=${item.id}`;
+        }
+
+        supabaseClient.auth.getUser().then(({ data: { user } }) => {
+            const link = document.getElementById('auth-link');
+            if (user) { link.href = 'profile.html'; link.textContent = 'ПРОФИЛЬ'; }
+        });
+        document.getElementById('logo-img').src = staticUrl('logo.png');
+        loadItem();
+    </script>
+</body>
+</html>
