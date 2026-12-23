@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /pages/auth.html
+Disallow: /pages/profile.html
+Disallow: /pages/pay.html
+Sitemap: http://localhost:8080/sitemap.xml
